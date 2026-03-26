@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>FinancePro</title>
+""
+<style>
+body {
+    font-family: Arial;
+    background: #0f172a;
+    color: white;
+    margin: 0;
+}
+
+header {
+    background: #020617;
+    padding: 15px;
+    text-align: center;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.container { padding: 20px; }
+
+input, button {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 8px;
+    border: none;
+}
+
+button {
+    background: #22c55e;
+    color: white;
+    cursor: pointer;
+}
+
+.card {
+    background: #1e293b;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+}
+
+.hidden { display: none; }
+
+table { width: 100%; }
+
+th, td {
+    padding: 10px;
+    border-bottom: 1px solid #334155;
+    text-align: center;
+}
+
+.pago { color: #22c55e; }
+.pendente { color: #facc15; }
+
+.dashboard {
+    display: flex;
+    gap: 10px;
+}
+
+.box {
+    flex: 1;
+    background: #1e293b;
+    padding: 15px;
+    border-radius: 10px;
+    text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<header>💰 FinancePro</header>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="login">
+    <h2>Login</h2>
+    <input id="loginUser" placeholder="Usuário"><br>
+    <input id="loginPass" type="password" placeholder="Senha"><br>
+    <button onclick="login()">Entrar</button>
+    <p onclick="showRegister()" style="cursor:pointer;">Criar conta</p>
+</div>
+
+<!-- CADASTRO -->
+<div id="cadastro" class="hidden">
+    <h2>Cadastrar</h2>
+    <input id="regUser" placeholder="Usuário"><br>
+    <input id="regPass" type="password" placeholder="Senha"><br>
+    <button onclick="registerUser()">Cadastrar</button>
+    <p onclick="backLogin()" style="cursor:pointer;">Voltar</p>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+
+    <div class="dashboard">
+        <div class="box">
+            <h3 id="totalValue">R$ 0</h3>
+            <p>Total</p>
+        </div>
+        <div class="box">
+            <h3 id="pendenteQtd">0</h3>
+            <p>Pendentes</p>
+        </div>
+        <div class="box">
+            <h3 id="pagoQtd">0</h3>
+            <p>Pagos</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <input id="desc" placeholder="Descrição">
+        <input id="valor" type="number" placeholder="Valor">
+        <input id="dataConta" type="date">
+        <button onclick="add()">Adicionar</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Descrição</th>
+                <th>Valor</th>
+                <th>Data</th>
+                <th>Status</th>
+                <th>Ação</th>
+            </tr>
+        </thead>
+        <tbody id="list"></tbody>
+    </table>
+
+    <br>
+    <button onclick="logout()">Sair</button>
+
+</div>
+
+</div>
+
+<script>
+
+let currentUser = null;
+
+// USUÁRIOS
+function getUsers() {
+    return JSON.parse(localStorage.getItem('users')) || [];
+}
+
+function saveUsers(users) {
+    localStorage.setItem('users', JSON.stringify(users));
+}
+
+// LOGIN
+function login() {
+    let u = document.getElementById("loginUser").value;
+    let p = document.getElementById("loginPass").value;
+
+    let users = getUsers();
+    let user = users.find(x => x.user === u && x.pass === p);
+
+    if(user) {
+        currentUser = u;
+        document.getElementById("login").style.display = "none";
+        document.getElementById("app").style.display = "block";
+        load();
+    } else {
+        alert("Login inválido");
+    }
+}
+
+// CADASTRO
+function registerUser() {
+    let u = document.getElementById("regUser").value;
+    let p = document.getElementById("regPass").value;
+
+    let users = getUsers();
+    users.push({user: u, pass: p});
+    saveUsers(users);
+
+    alert("Usuário criado!");
+    backLogin();
+}
+
+function showRegister() {
+    document.getElementById("login").style.display = "none";
+    document.getElementById("cadastro").style.display = "block";
+}
+
+function backLogin() {
+    document.getElementById("cadastro").style.display = "none";
+    document.getElementById("login").style.display = "block";
+}
+
+// CONTAS
+function getData() {
+    return JSON.parse(localStorage.getItem(currentUser)) || [];
+}
+
+function saveData(data) {
+    localStorage.setItem(currentUser, JSON.stringify(data));
+}
+
+// ADICIONAR
+function add() {
+    let lista = getData();
+
+    let desc = document.getElementById("desc").value;
+    let valor = parseFloat(document.getElementById("valor").value);
+    let dataConta = document.getElementById("dataConta").value;
+
+    if(!desc || !valor || !dataConta) {
+        alert("Preencha todos os campos");
+        return;
+    }
+
+    lista.push({
+        desc,
+        valor,
+        data: dataConta,
+        status: "pendente"
+    });
+
+    saveData(lista);
+    load();
+}
+
+// CARREGAR
+function load() {
+    let lista = getData();
+    let tbody = document.getElementById("list");
+    tbody.innerHTML = "";
+
+    let total = 0, pend = 0, pag = 0;
+
+    lista.forEach((c, i) => {
+        total += c.valor;
+        if(c.status === "pendente") pend++;
+        else pag++;
+
+        tbody.innerHTML += `
+        <tr>
+            <td>${c.desc}</td>
+            <td>R$ ${c.valor.toFixed(2)}</td>
+            <td>${c.data}</td>
+            <td class="${c.status}">${c.status}</td>
+            <td>
+                <button onclick="pay(${i})">✔</button>
+                <button onclick="del(${i})">🗑</button>
+            </td>
+        </tr>`;
+    });
+
+    document.getElementById("totalValue").innerText = "R$ " + total.toFixed(2);
+    document.getElementById("pendenteQtd").innerText = pend;
+    document.getElementById("pagoQtd").innerText = pag;
+}
+
+// PAGAR
+function pay(i) {
+    let lista = getData();
+    lista[i].status = "pago";
+    saveData(lista);
+    load();
+}
+
+// EXCLUIR
+function del(i) {
+    let lista = getData();
+    lista.splice(i, 1);
+    saveData(lista);
+    load();
+}
+
+// LOGOUT
+function logout() {
+    location.reload();
+}
+
+</script>
+
+</body>
+</html>
